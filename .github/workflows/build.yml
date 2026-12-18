@@ -22,8 +22,6 @@ jobs:
     name: kernel-${{ matrix.machine }}
     runs-on: ubuntu-latest
     timeout-minutes: 180
-    permissions:
-      contents: write
     strategy:
       fail-fast: false
       matrix:
@@ -74,26 +72,51 @@ jobs:
             quay.io/fedora/fedora:45 \
             /tmp/kernelsrc/build-kernel-rpm.sh
 
-      # Publish runs on the host so `gh` is available (not in the fedora
-      # container). Tag: <machine>-<kver>-<YYYYMMDD>, e.g. 5290-6.17.5-20261218.
+      # Hand the RPM to the publish job; the single GitHub Release with all
+      # 3 machine assets is created there once every build has succeeded.
+      - name: Upload kernel RPM artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: kernel-${{ matrix.machine }}
+          path: /tmp/kernels/x86_64/*.rpm
+          if-no-files-found: error
+
+  # One release per run: tag kernels-<kver>-<YYYYMMDD> (e.g.
+  # kernels-7.3.9-20261218) holding all 3 machine RPMs plus one combined
+  # SHA256SUMS. Runs only when every matrix build succeeded (needs:).
+  publish:
+    name: publish-release
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: kernel-*
+          merge-multiple: true
+          path: release-assets
+
+      # GH_REPO pins the target repo explicitly: this job does no checkout,
+      # so `gh` has no git origin to infer it from.
       - name: Publish GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          MACHINE: ${{ matrix.machine }}
         run: |
           set -euo pipefail
-          cd /tmp/kernels/x86_64
+          cd release-assets
           sha256sum ./*.rpm > SHA256SUMS
-          rpm_file="$(ls ./*.rpm)"
+          rpm_file="$(ls ./*.rpm | head -n1)"
           kver="$(basename "${rpm_file}" | sed -E "s/kernel-kierownik-[^-]+-(.+)-0\..*/\1/")"
-          tag="${MACHINE}-${kver}-${BUILD_DATE}"
+          build_date="$(date -u +%Y%m%d)"
+          tag="kernels-${kver}-${build_date}"
           echo "tag=${tag}" >>"${GITHUB_STEP_SUMMARY}"
           ls -la
           if gh release view "${tag}" >/dev/null 2>&1; then
-            gh release upload "${tag}" "${rpm_file}" SHA256SUMS --clobber
+            gh release upload "${tag}" ./*.rpm SHA256SUMS --clobber
           else
             gh release create "${tag}" --target "${GITHUB_SHA}" \
-              --title "${tag}" --notes "Lean ${MACHINE} kernel ${kver} (Fedora SRPM, built ${BUILD_DATE})." \
-              "${rpm_file}" SHA256SUMS
+              --title "${tag}" --notes "Lean kierownik kernels ${kver} for 5290/8745/x4cxl (Fedora SRPM, built ${build_date}). One RPM per machine plus combined SHA256SUMS." \
+              ./*.rpm SHA256SUMS
           fi

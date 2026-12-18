@@ -4,7 +4,8 @@ Lean, machine-tuned kernels for [kierownik](https://github.com/lgranie/kierownik
 built on GitHub Actions and published as RPMs on GitHub Releases.
 
 Kierownik image builds download a **pinned** release
-(`<machine>-<kver>-<YYYYMMDD>`), verify its `SHA256SUMS`, and install it as the
+(`kernels-<kver>-<YYYYMMDD>`, one release holding all 3 machine RPMs), verify
+the machine's entry in its combined `SHA256SUMS`, and install it as the
 only kernel in the image. To ship a new kernel: push a config/script change
 here (or wait for the weekly Saturday rebuild), then bump the tag pinned in
 kierownik's `recipes/kernel/install-<machine>.yml`.

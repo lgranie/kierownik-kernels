@@ -35,8 +35,9 @@ in a `fedora:45` podman container) runs `scripts/build-kernel-rpm.sh`, which:
 6. Packages everything into `kernel-kierownik-<machine>-<version>-0.<date>.fcXX.rpm`
    via `rpmbuild -bb` (`scripts/kernel-kierownik.spec.in`).
 
-The workflow publishes each RPM as a GitHub Release tagged
-`<machine>-<kver>-<YYYYMMDD>` with a `SHA256SUMS` asset. The
+The workflow publishes one GitHub Release per run, tagged
+`kernels-<kver>-<YYYYMMDD>`, holding all 3 machine RPMs plus one combined
+`SHA256SUMS`. The
 [kierownik](https://github.com/lgranie/kierownik) image build downloads the
 pinned release, verifies the checksum, installs it, and removes the stock
 Fedora kernels so the image ships a single kernel. Bumping the kernel = bump
