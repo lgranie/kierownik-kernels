@@ -32,7 +32,7 @@ podman run --rm -it \
   -v "$PWD/kernels/5290.config:/tmp/kernelsrc/machine.config:ro" \
   -v "$PWD/scripts:/tmp/kernelsrc/scripts:ro" \
   -v /tmp/kernels:/tmp/kernels \
-  quay.io/fedora/fedora:44 bash -c 'cp /tmp/kernelsrc/scripts/* /tmp/kernelsrc/ && chmod +x /tmp/kernelsrc/build-kernel-rpm.sh && /tmp/kernelsrc/build-kernel-rpm.sh'
+  quay.io/fedora/fedora:45 bash -c 'cp /tmp/kernelsrc/scripts/* /tmp/kernelsrc/ && chmod +x /tmp/kernelsrc/build-kernel-rpm.sh && /tmp/kernelsrc/build-kernel-rpm.sh'
 # RPM lands in /tmp/kernels/x86_64/
 ```
 

@@ -16,7 +16,7 @@ audio, bluetooth):
 ## How it works
 
 GitHub Actions (`.github/workflows/build.yml`, matrix over the three machines,
-in a `fedora:44` podman container) runs `scripts/build-kernel-rpm.sh`, which:
+in a `fedora:45` podman container) runs `scripts/build-kernel-rpm.sh`, which:
 
 1. Configures the Fedora source repo and fetches the current `kernel-core`
    SRPM (no manual version bumps).
@@ -69,7 +69,7 @@ make menuconfig   # make your changes
 
 ## Version tracking
 
-The configs are written for the stable line that Fedora 44 ships (kernel
+The configs are written for the stable line that Fedora 45 ships (kernel
 7.x). The build always fetches the current Fedora `kernel-core` SRPM, so no
 manual bump is needed. Rebuilds run on push to the configs/script and on a
 weekly schedule (Saturdays 05:00 UTC, ahead of kierownik's image build).

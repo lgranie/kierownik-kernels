@@ -60,7 +60,7 @@ jobs:
           cp scripts/build-kernel-rpm.sh /tmp/kernelsrc/
           chmod +x /tmp/kernelsrc/build-kernel-rpm.sh
 
-      - name: Build kernel RPM (fedora:44 container)
+      - name: Build kernel RPM (fedora:45 container)
         env:
           MACHINE: ${{ matrix.machine }}
         run: |
@@ -71,7 +71,7 @@ jobs:
             -e MACHINE="${MACHINE}" -e BUILD_DATE="${build_date}" \
             -v /tmp/kernelsrc:/tmp/kernelsrc \
             -v /tmp/kernels:/tmp/kernels \
-            quay.io/fedora/fedora:44 \
+            quay.io/fedora/fedora:45 \
             /tmp/kernelsrc/build-kernel-rpm.sh
 
       # Publish runs on the host so `gh` is available (not in the fedora
