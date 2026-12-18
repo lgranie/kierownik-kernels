@@ -32,9 +32,9 @@ jobs:
           - machine: "8745"
             intel: "false"
             workstation: "true"
-          - machine: "x4cxl"
-            intel: "true"
-            workstation: "false"
+          # - machine: "x4cxl"
+          #   intel: "true"
+          #   workstation: "false"
     steps:
       - uses: actions/checkout@v4
 
