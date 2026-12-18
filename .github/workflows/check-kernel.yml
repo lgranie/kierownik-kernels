@@ -19,44 +19,22 @@ jobs:
       - name: Get latest Fedora 45 kernel version
         id: get-fedora-kernel
         run: |
-          kver=$(podman run --rm quay.io/fedora/fedora:45 bash -c "dnf repoquery --queryformat '%{version}-%{release}\n' kernel-core | sort -V | tail -n1")
+          # Version only: release tags carry <version>, not <version>-<release>.
+          kver=$(podman run --rm quay.io/fedora/fedora:45 bash -c "dnf repoquery --queryformat '%{version}\n' kernel-core | sort -V | tail -n1")
           echo "kver=${kver}" >> "${GITHUB_OUTPUT}"
           echo "Latest Fedora kernel: ${kver}"
 
-      - name: Check 5290 build status
-        id: check-5290
+      # GH_REPO is required: this workflow does no checkout, so `gh` has no
+      # git origin to infer the repository from.
+      - name: Check latest released kernel
+        id: check-released
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
-          tag=$(gh release list --limit 100 | awk '$1 ~ "^5290-" {print $1; exit}')
+          tag=$(gh release list --limit 100 | awk '$1 ~ "^kernels-" {print $1; exit}')
           if [ -n "${tag}" ]; then
-            built_kver=$(echo "${tag}" | sed -E "s/^5290-(.+)-[0-9]{8}$/\\1/")
-            echo "built_kver=${built_kver}" >> "${GITHUB_OUTPUT}"
-          else
-            echo "built_kver=none" >> "${GITHUB_OUTPUT}"
-          fi
-
-      - name: Check 8745 build status
-        id: check-8745
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          tag=$(gh release list --limit 100 | awk '$1 ~ "^8745-" {print $1; exit}')
-          if [ -n "${tag}" ]; then
-            built_kver=$(echo "${tag}" | sed -E "s/^8745-(.+)-[0-9]{8}$/\\1/")
-            echo "built_kver=${built_kver}" >> "${GITHUB_OUTPUT}"
-          else
-            echo "built_kver=none" >> "${GITHUB_OUTPUT}"
-          fi
-
-      - name: Check x4cxl build status
-        id: check-x4cxl
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          tag=$(gh release list --limit 100 | awk '$1 ~ "^x4cxl-" {print $1; exit}')
-          if [ -n "${tag}" ]; then
-            built_kver=$(echo "${tag}" | sed -E "s/^x4cxl-(.+)-[0-9]{8}$/\\1/")
+            built_kver=$(echo "${tag}" | sed -E "s/^kernels-(.+)-[0-9]{8}$/\\1/")
             echo "built_kver=${built_kver}" >> "${GITHUB_OUTPUT}"
           else
             echo "built_kver=none" >> "${GITHUB_OUTPUT}"
@@ -67,29 +45,19 @@ jobs:
         run: |
           set -euo pipefail
           latest_kver="${{ steps.get-fedora-kernel.outputs.kver }}"
-          should_build="false"
-          
-          for machine in 5290 8745 x4cxl; do
-            # Get the output from the corresponding check step
-            if [ "${machine}" = "5290" ]; then
-              built_kver="${{ steps.check-5290.outputs.built_kver }}"
-            elif [ "${machine}" = "8745" ]; then
-              built_kver="${{ steps.check-8745.outputs.built_kver }}"
-            else
-              built_kver="${{ steps.check-x4cxl.outputs.built_kver }}"
-            fi
-            
-            if [ "${built_kver}" = "none" ]; then
-              echo "Machine ${machine}: no previous build, will build"
-              should_build="true"
-            elif [ "${built_kver}" != "${latest_kver}" ]; then
-              echo "Machine ${machine}: built ${built_kver} != fedora ${latest_kver}, will build"
-              should_build="true"
-            else
-              echo "Machine ${machine}: built ${built_kver} == fedora ${latest_kver}, up to date"
-            fi
-          done
-          
+          built_kver="${{ steps.check-released.outputs.built_kver }}"
+
+          if [ "${built_kver}" = "none" ]; then
+            echo "No previous build, will build"
+            should_build="true"
+          elif [ "${built_kver}" != "${latest_kver}" ]; then
+            echo "Built ${built_kver} != fedora ${latest_kver}, will build"
+            should_build="true"
+          else
+            echo "Built ${built_kver} == fedora ${latest_kver}, up to date"
+            should_build="false"
+          fi
+
           echo "should_build=${should_build}" >> "${GITHUB_OUTPUT}"
 
   trigger-build:
@@ -101,7 +69,8 @@ jobs:
       contents: write
     steps:
       - name: Dispatch build-kernels workflow
-        run: |
-          gh workflow run build-kernels.yml --ref "${{ github.ref }}"
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh workflow run build-kernels.yml --ref "${{ github.ref }}"

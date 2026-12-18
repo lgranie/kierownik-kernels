@@ -13,29 +13,25 @@ jobs:
     permissions:
       contents: write
     steps:
-      - name: Clean old releases and tags per machine
+      - name: Clean old releases and tags beyond the newest 3
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          
-          # For each machine variant, list releases matching that machine prefix, sorted by creation date descending, and delete all beyond the top 3.
-          for machine in 5290 8745 x4cxl; do
-            echo "Processing machine: ${machine}"
-            
-            # Get release tag names for this machine, sorted newest first
-            # gh release list outputs TAB-separated: tag title type published_at
-            tags=$(gh release list --limit 100 | awk -v m="${machine}" '$1 ~ "^"m"-" {print $1}')
-            
-            count=0
-            for tag in ${tags}; do
-              count=$((count + 1))
-              if [ ${count} -gt 3 ]; then
-                echo "Deleting old release and tag: ${tag}"
-                gh release delete "${tag}" --cleanup-tag --yes
-              else
-                echo "Keeping release: ${tag}"
-              fi
-            done
+
+          # One release per build run (tag kernels-<kver>-<YYYYMMDD>), listed
+          # newest first. Delete all beyond the top 3.
+          # gh release list outputs TAB-separated: tag title type published_at
+          tags=$(gh release list --limit 100 | awk '$1 ~ "^kernels-" {print $1}')
+
+          count=0
+          for tag in ${tags}; do
+            count=$((count + 1))
+            if [ ${count} -gt 3 ]; then
+              echo "Deleting old release and tag: ${tag}"
+              gh release delete "${tag}" --cleanup-tag --yes
+            else
+              echo "Keeping release: ${tag}"
+            fi
           done
