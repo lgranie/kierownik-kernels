@@ -14,7 +14,7 @@ on:
 # One in-flight build per machine; a same-day rebuild reuses the tag and
 # clobbers the assets instead of racing a second release.
 concurrency:
-  group: ${{ github.workflow }}-${{ matrix.machine }}
+  group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
