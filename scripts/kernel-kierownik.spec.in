@@ -1,0 +1,24 @@
+# Template for the lean Kierownik kernel RPM. @KVER@, @KREL@, @MACHINE@ and
+# @BUILD_DATE@ are filled in by scripts/build-kernel-rpm.sh before rpmbuild -bb.
+%global kver      @KVER@
+%global krel      0.@BUILD_DATE@
+%global kverrel   @KREL@
+
+Name:           kernel-kierownik-@MACHINE@
+Version:        %{kver}
+Release:        %{krel}%{?dist}
+Summary:        Kernel for Kierownik (@MACHINE@)
+License:        GPL-2.0-only
+URL:            https://github.com/lgranie/kierownik-kernels
+%global debug_package %{nil}
+
+%description
+A minimal kernel built from the Fedora kernel SRPM with a machine-tuned
+kernels/@MACHINE@.config. Ships as the only kernel in the image.
+
+%install
+mkdir -p %{buildroot}/usr/lib/modules
+cp -a %{_sourcedir}/stage/usr/lib/modules/%{kverrel} %{buildroot}/usr/lib/modules/
+
+%files
+/usr/lib/modules/%{kverrel}/

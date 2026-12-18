@@ -1,0 +1,98 @@
+name: build-kernels
+on:
+  push:
+    paths:
+      - "kernels/**"
+      - "scripts/**"
+      - ".github/workflows/build.yml"
+  schedule:
+    # Saturdays 05:00 UTC — ahead of kierownik's Saturday 07:00 image build,
+    # so a fresh Fedora SRPM kernel is released before it is consumed.
+    - cron: "00 05 * * 6"
+  workflow_dispatch:
+
+# One in-flight build per machine; a same-day rebuild reuses the tag and
+# clobbers the assets instead of racing a second release.
+concurrency:
+  group: ${{ github.workflow }}-${{ matrix.machine }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: kernel-${{ matrix.machine }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    permissions:
+      contents: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - machine: "5290"
+            intel: "true"
+            workstation: "true"
+          - machine: "8745"
+            intel: "false"
+            workstation: "true"
+          - machine: "x4cxl"
+            intel: "true"
+            workstation: "false"
+    steps:
+      - uses: actions/checkout@v4
+
+      # A kernel SRPM build needs ~15-20 GB; stock runners are tight.
+      - uses: jlumbroso/free-disk-space@v1.3.1
+
+      - name: Stage config fragments
+        env:
+          MACHINE: ${{ matrix.machine }}
+          INTEL: ${{ matrix.intel }}
+          WORKSTATION: ${{ matrix.workstation }}
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/kernelsrc /tmp/kernels
+          cp kernels/common.config /tmp/kernelsrc/common.config
+          cp kernels/common/bootc.config /tmp/kernelsrc/bootc.config
+          cp kernels/${MACHINE}.config /tmp/kernelsrc/machine.config
+          [[ "${INTEL}" == "true" ]] && cp kernels/common/intel.config /tmp/kernelsrc/intel.config
+          [[ "${WORKSTATION}" == "true" ]] && cp kernels/common/workstation.config /tmp/kernelsrc/extra.config
+          cp scripts/kernel-kierownik.spec.in /tmp/kernelsrc/
+          cp scripts/build-kernel-rpm.sh /tmp/kernelsrc/
+          chmod +x /tmp/kernelsrc/build-kernel-rpm.sh
+
+      - name: Build kernel RPM (fedora:44 container)
+        env:
+          MACHINE: ${{ matrix.machine }}
+        run: |
+          set -euo pipefail
+          build_date="$(date -u +%Y%m%d)"
+          echo "BUILD_DATE=${build_date}" >>"${GITHUB_ENV}"
+          podman run --rm \
+            -e MACHINE="${MACHINE}" -e BUILD_DATE="${build_date}" \
+            -v /tmp/kernelsrc:/tmp/kernelsrc \
+            -v /tmp/kernels:/tmp/kernels \
+            quay.io/fedora/fedora:44 \
+            /tmp/kernelsrc/build-kernel-rpm.sh
+
+      # Publish runs on the host so `gh` is available (not in the fedora
+      # container). Tag: <machine>-<kver>-<YYYYMMDD>, e.g. 5290-6.17.5-20261218.
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MACHINE: ${{ matrix.machine }}
+        run: |
+          set -euo pipefail
+          cd /tmp/kernels/x86_64
+          sha256sum ./*.rpm > SHA256SUMS
+          rpm_file="$(ls ./*.rpm)"
+          kver="$(basename "${rpm_file}" | sed -E "s/kernel-kierownik-[^-]+-(.+)-0\..*/\1/")"
+          tag="${MACHINE}-${kver}-${BUILD_DATE}"
+          echo "tag=${tag}" >>"${GITHUB_STEP_SUMMARY}"
+          ls -la
+          if gh release view "${tag}" >/dev/null 2>&1; then
+            gh release upload "${tag}" "${rpm_file}" SHA256SUMS --clobber
+          else
+            gh release create "${tag}" --target "${GITHUB_SHA}" \
+              --title "${tag}" --notes "Lean ${MACHINE} kernel ${kver} (Fedora SRPM, built ${BUILD_DATE})." \
+              "${rpm_file}" SHA256SUMS
+          fi
