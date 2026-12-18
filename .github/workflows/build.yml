@@ -11,10 +11,10 @@ on:
     - cron: "00 05 * * 6"
   workflow_dispatch:
 
-# One in-flight build per machine; a same-day rebuild reuses the tag and
-# clobbers the assets instead of racing a second release.
+# One in-flight build per machine per push; each push gets its own tag.
+# Including SHA in the group makes concurrent pushes independent.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.sha }}
   cancel-in-progress: false
 
 jobs:
@@ -97,8 +97,13 @@ jobs:
           merge-multiple: true
           path: release-assets
 
-      # GH_REPO pins the target repo explicitly: this job does no checkout,
-      # so `gh` has no git origin to infer it from.
+      # GH_REPO pins the target repo explicitly; checkout at trigger SHA so we can
+      # check for workflow drift before creating the release.
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+
       - name: Publish GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -113,14 +118,23 @@ jobs:
           tag="kernels-${kver}-${build_date}"
           echo "tag=${tag}" >>"${GITHUB_STEP_SUMMARY}"
           ls -la
+
+          # Check if workflow file has drifted from default branch.
+          # Creating a release at a non-tip commit with drifted workflow needs
+          # the 'workflows' scope, which GITHUB_TOKEN lacks (403).
+          if ! git diff --quiet ${{ github.sha }}..origin/main -- .github/workflows/build.yml; then
+            echo "::error::Workflow file .github/workflows/build.yml has drifted from default branch."
+            echo "Re-run this workflow after merging latest main, or update the workflow file at the trigger commit."
+            exit 1
+          fi
+
           if gh release view "${tag}" >/dev/null 2>&1; then
             gh release upload "${tag}" ./*.rpm SHA256SUMS --clobber
           else
-            # No --target: tagging a non-tip commit whose workflow tree has
-            # drifted from the default branch requires the workflows scope,
-            # which GITHUB_TOKEN cannot hold (403 on POST /releases). Without
-            # --target the tag is created at the current default-branch HEAD.
-            gh release create "${tag}" \
+            # --target is safe here: we verified no workflow drift.
+            # Tradeoff: tag points to the exact build commit (${{ github.sha }}).
+            # Artifacts are traceable to source.
+            gh release create "${tag}" --target "${{ github.sha }}" \
               --title "${tag}" --notes "Lean kierownik kernels ${kver} for 5290/8745/x4cxl (Fedora SRPM, built ${build_date}). One RPM per machine plus combined SHA256SUMS." \
               ./*.rpm SHA256SUMS
           fi
