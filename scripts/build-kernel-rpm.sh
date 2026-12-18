@@ -66,12 +66,29 @@ make -C "${SRCTREE}" olddefconfig
 
 # olddefconfig silently drops options unknown to this SRPM; fail loud if a
 # load-bearing one vanished (e.g. configs written against a newer Fedora).
-for opt in 'CONFIG_LOCALVERSION="-kierownik"' 'CONFIG_PREEMPT_DYNAMIC=y'; do
+for opt in 'CONFIG_LOCALVERSION="-kierownik"' 'CONFIG_PREEMPT_DYNAMIC=y' \
+  'CONFIG_PREEMPT_LAZY=y' 'CONFIG_LRU_GEN=y' 'CONFIG_LRU_GEN_ENABLED=y' \
+  'CONFIG_TRANSPARENT_HUGEPAGE=y' 'CONFIG_TRANSPARENT_HUGEPAGE_MADVISE=y' \
+  'CONFIG_TCP_CONG_BBR=m' 'CONFIG_NET_SCH_FQ=m'; do
   grep -qx "${opt}" "${SRCTREE}/.config" || {
     echo "missing ${opt} after olddefconfig (SRPM too old/new for these configs)" >&2
     exit 1
   }
 done
+# Machine-specific pins (BFQ ships only on workstation images, AMD mode only
+# on 8745) — x4cxl/Intel builds must not be failed for their absence.
+case "${MACHINE}" in
+  5290 | 8745)
+    grep -qx 'CONFIG_IOSCHED_BFQ=m' "${SRCTREE}/.config" || {
+      echo "missing CONFIG_IOSCHED_BFQ=m after olddefconfig" >&2
+      exit 1
+    }
+    ;;
+esac
+[[ "${MACHINE}" != "8745" ]] || grep -qx 'CONFIG_X86_AMD_PSTATE_DEFAULT_MODE=3' "${SRCTREE}/.config" || {
+  echo "missing CONFIG_X86_AMD_PSTATE_DEFAULT_MODE=3 after olddefconfig" >&2
+  exit 1
+}
 
 # Compile the kernel and modules.
 make -C "${SRCTREE}" -j"$(nproc)" bzImage modules
