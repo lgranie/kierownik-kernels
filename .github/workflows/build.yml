@@ -116,7 +116,11 @@ jobs:
           if gh release view "${tag}" >/dev/null 2>&1; then
             gh release upload "${tag}" ./*.rpm SHA256SUMS --clobber
           else
-            gh release create "${tag}" --target "${GITHUB_SHA}" \
+            # No --target: tagging a non-tip commit whose workflow tree has
+            # drifted from the default branch requires the workflows scope,
+            # which GITHUB_TOKEN cannot hold (403 on POST /releases). Without
+            # --target the tag is created at the current default-branch HEAD.
+            gh release create "${tag}" \
               --title "${tag}" --notes "Lean kierownik kernels ${kver} for 5290/8745/x4cxl (Fedora SRPM, built ${build_date}). One RPM per machine plus combined SHA256SUMS." \
               ./*.rpm SHA256SUMS
           fi
