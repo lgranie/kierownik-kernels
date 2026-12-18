@@ -90,8 +90,17 @@ esac
   exit 1
 }
 
-# Compile the kernel and modules.
-make -C "${SRCTREE}" -j"$(nproc)" bzImage modules
+# Compile the kernel and modules. Per-machine -march via KCFLAGS: upstream
+# has no Kconfig symbol for ISA levels (only X86_NATIVE_CPU, which would tune
+# for the CI runner). KCFLAGS is appended last in the top Makefile, so it
+# wins over the arch flags. All targets are x86-64-v3-capable (AVX2/BMI2).
+case "${MACHINE}" in
+  8745) march=znver4 ;;
+  *) march=x86-64-v3 ;;
+esac
+echo "KCFLAGS=-march=${march}"
+KCFLAGS="-march=${march}" KCPPFLAGS="-march=${march}" \
+  make -C "${SRCTREE}" -j"$(nproc)" bzImage modules
 
 # Stage the install tree exactly as it should appear under /usr.
 KREL="$(make -C "${SRCTREE}" --no-print-directory kernelrelease | tail -n1)"
