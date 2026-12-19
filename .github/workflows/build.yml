@@ -23,13 +23,13 @@ jobs:
       matrix:
         include:
           - machine: "5290"
-            intel: "true"
+            intel_gen: "kaby_lake"
             workstation: "true"
           - machine: "8745"
-            intel: "false"
+            intel_gen: "false"
             workstation: "true"
           # - machine: "x4cxl"
-          #   intel: "true"
+          #   intel_gen: "alder_lake"
           #   workstation: "false"
     steps:
       - uses: actions/checkout@v4
@@ -40,7 +40,7 @@ jobs:
       - name: Stage config fragments
         env:
           MACHINE: ${{ matrix.machine }}
-          INTEL: ${{ matrix.intel }}
+          INTEL_GEN: ${{ matrix.intel_gen }}
           WORKSTATION: ${{ matrix.workstation }}
         run: |
           set -euo pipefail
@@ -48,7 +48,8 @@ jobs:
           cp kernels/common.config /tmp/kernelsrc/common.config
           cp kernels/common/bootc.config /tmp/kernelsrc/bootc.config
           cp kernels/${MACHINE}.config /tmp/kernelsrc/machine.config
-          [[ "${INTEL}" == "true" ]] && cp kernels/common/intel.config /tmp/kernelsrc/intel.config
+          [[ "${INTEL_GEN}" != "false" ]] && cp kernels/common/intel/common.config /tmp/kernelsrc/intel-common.config
+          [[ "${INTEL_GEN}" != "false" ]] && cp "kernels/common/intel/${INTEL_GEN}.config" /tmp/kernelsrc/intel-gen.config
           [[ "${WORKSTATION}" == "true" ]] && cp kernels/common/workstation.config /tmp/kernelsrc/extra.config
           cp scripts/kernel-kierownik.spec.in /tmp/kernelsrc/
           cp scripts/build-kernel-rpm.sh /tmp/kernelsrc/

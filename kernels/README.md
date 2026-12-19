@@ -3,15 +3,17 @@
 Each machine gets its own lean, hand-trimmed kernel fragment on top of shared
 layers — `kernels/common.config` (hardware platform, drivers, disk formats),
 `kernels/common/bootc.config` (bootc image model + container stack), for Intel
-images `kernels/common/intel.config` (pstate, idle, i915, ...), and, for
+images `kernels/common/intel/common.config` + a per-generation fragment
+`kernels/common/intel/{kaby_lake,alder_lake}.config` (pstate, idle, i915,
+`NR_CPUS`, ...), and, for
 human-facing images only, `kernels/common/workstation.config` (wireless,
 audio, bluetooth):
 
 | Image      | Machine                 | CPU / iGPU                        | Config                                                                                          |
 | ---------- | ----------------------- | --------------------------------- | ----------------------------------------------------------------------------------------------- |
-| `krw-5290` | Dell Latitude 5290 2-in-1 | Intel Kaby Lake, UHD 620        | `common.config` + `common/bootc.config` + `common/intel.config` + `common/workstation.config` + `5290.config` |
+| `krw-5290` | Dell Latitude 5290 2-in-1 | Intel Kaby Lake, UHD 620        | `common.config` + `common/bootc.config` + `common/intel/common.config` + `common/intel/kaby_lake.config` + `common/workstation.config` + `5290.config` |
 | `krw-8745` | Chuwi AuBox 8745        | AMD Ryzen 7 8745HS, Radeon 780M  | `common.config` + `common/bootc.config` + `common/workstation.config` + `8745.config` |
-| `krw-x4cxl`| Topton X4C-XL           | Intel N100 (Alder Lake-N) | `common.config` + `common/bootc.config` + `common/intel.config` + `x4cxl.config` |
+| `krw-x4cxl`| Topton X4C-XL           | Intel N100 (Alder Lake-N) | `common.config` + `common/bootc.config` + `common/intel/common.config` + `common/intel/alder_lake.config` + `x4cxl.config` |
 
 ## How it works
 
@@ -22,7 +24,7 @@ in a `fedora:45` podman container) runs `scripts/build-kernel-rpm.sh`, which:
    SRPM (no manual version bumps).
 2. Extracts it with `rpmbuild -bp`, applying the Fedora patches.
 3. Merges `kernels/common.config` + `kernels/common/bootc.config`
-   [+ `common/intel.config` for Intel machines]
+   [+ `common/intel/common.config` + `common/intel/<gen>.config` for Intel machines]
    [+ the workstation fragment for human-facing machines]
    + the machine fragment via `scripts/kconfig/merge_config.sh -m`
    (later files win on conflict), then runs `make olddefconfig`
@@ -48,10 +50,11 @@ the release tag pinned in kierownik's `recipes/kernel/install-<machine>.yml`.
 Only the options that matter are listed; `make olddefconfig` fills in the rest
 with upstream defaults. Options identical on every machine live in
 `kernels/common.config` (platform/drivers) or `kernels/common/bootc.config`
-(bootc + containers), Intel-shared bits in `kernels/common/intel.config`,
+(bootc + containers), Intel-shared bits in `kernels/common/intel/common.config`, generation
+bits in `kernels/common/intel/{kaby_lake,alder_lake}.config`,
 or, for human-facing images, `kernels/common/workstation.config`
-(wireless/audio/bluetooth); only hardware deltas (CPU tuning, `NR_CPUS`, GPU,
-NIC, sensors) live in `kernels/<machine>.config`. To regenerate a full
+(wireless/audio/bluetooth); only hardware deltas (GPU,
+NIC, board sensors) live in `kernels/<machine>.config`. To regenerate a full
 `.config` for tweaking:
 
 ```bash
@@ -59,7 +62,8 @@ NIC, sensors) live in `kernels/<machine>.config`. To regenerate a full
 cp /path/to/kernels/common.config .config
 ./scripts/kconfig/merge_config.sh -m -O . .config \
   /path/to/kernels/common/bootc.config \
-  /path/to/kernels/common/intel.config `# Intel images only` \
+  /path/to/kernels/common/intel/common.config \
+  /path/to/kernels/common/intel/kaby_lake.config `# Intel images only (gen fragment per machine)` \
   /path/to/kernels/common/workstation.config `# human-facing images only` \
   /path/to/kernels/5290.config
 make olddefconfig

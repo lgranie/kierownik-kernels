@@ -14,9 +14,9 @@ kierownik's `recipes/kernel/install-<machine>.yml`.
 
 | Machine | Hardware              | Config                                                                                          |
 | ------- | --------------------- | ----------------------------------------------------------------------------------------------- |
-| `5290`  | Dell Latitude 5290    | `common.config` + `common/bootc.config` + `common/intel.config` + `common/workstation.config` + `5290.config` |
+| `5290`  | Dell Latitude 5290    | `common.config` + `common/bootc.config` + `common/intel/common.config` + `common/intel/kaby_lake.config` + `common/workstation.config` + `5290.config` |
 | `8745`  | Chuwi AuBox 8745      | `common.config` + `common/bootc.config` + `common/workstation.config` + `8745.config`           |
-| `x4cxl` | Topton X4C-XL (N100)  | `common.config` + `common/bootc.config` + `common/intel.config` + `x4cxl.config`                |
+| `x4cxl` | Topton X4C-XL (N100)  | `common.config` + `common/bootc.config` + `common/intel/common.config` + `common/intel/alder_lake.config` + `x4cxl.config`                |
 
 Details, config editing, and caveats (unsigned kernel / Secure Boot): see
 [`kernels/README.md`](kernels/README.md).
@@ -28,7 +28,8 @@ podman run --rm -it \
   -e MACHINE=5290 \
   -v "$PWD/kernels/common.config:/tmp/kernelsrc/common.config:ro" \
   -v "$PWD/kernels/common/bootc.config:/tmp/kernelsrc/bootc.config:ro" \
-  -v "$PWD/kernels/common/intel.config:/tmp/kernelsrc/intel.config:ro" \
+  -v "$PWD/kernels/common/intel/common.config:/tmp/kernelsrc/intel-common.config:ro" \
+  -v "$PWD/kernels/common/intel/kaby_lake.config:/tmp/kernelsrc/intel-gen.config:ro" \
   -v "$PWD/kernels/common/workstation.config:/tmp/kernelsrc/extra.config:ro" \
   -v "$PWD/kernels/5290.config:/tmp/kernelsrc/machine.config:ro" \
   -v "$PWD/scripts:/tmp/kernelsrc/scripts:ro" \
@@ -37,5 +38,5 @@ podman run --rm -it \
 # RPM lands in /tmp/kernels/x86_64/
 ```
 
-Drop the `intel.config` / `extra.config` mounts for machines that skip them
+Drop the `intel-common.config` / `intel-gen.config` / `extra.config` mounts for machines that skip them
 (see matrix in `.github/workflows/build.yml`).

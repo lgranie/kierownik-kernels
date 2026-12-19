@@ -4,9 +4,10 @@
 #
 # Runs in the fedora container of .github/workflows/build.yml. The workflow
 # copies the fragments in as /tmp/kernelsrc/{common,bootc}.config, the optional
-# intel.config (Intel machines only), the optional workstation fragment as
-# extra.config (human-facing machines only), the machine fragment as
-# machine.config, and the spec template as kernel-kierownik.spec.in. Requires
+# intel-common.config + intel-gen.config (Intel machines only), the optional
+# workstation fragment as extra.config (human-facing machines only), the
+# machine fragment as machine.config, and the spec template as
+# kernel-kierownik.spec.in. Requires
 # MACHINE (5290|8745|x4cxl). The RPM is written to /tmp/kernels/x86_64, from
 # where the workflow publishes it as a GitHub Release asset.
 set -oue pipefail
@@ -45,11 +46,12 @@ SRCTREE="$(dirname "$(dirname "$(dirname "$(find /root/rpmbuild/BUILD -type f \
 }
 
 # Merge the shared base (common.config) with the bootc/container base
-# (bootc.config), the optional Intel base (intel.config, only copied in by
-# Intel images), the optional workstation fragment (extra.config, only
-# copied in by human-facing images) and the machine fragment
-# (machine.config); later files win on conflict. Every option missing from
-# all files gets its Kconfig default via olddefconfig.
+# (bootc.config), the optional Intel base + generation fragments
+# (intel-common.config, intel-gen.config, only copied in by Intel images),
+# the optional workstation fragment (extra.config, only copied in by
+# human-facing images) and the machine fragment (machine.config); later
+# files win on conflict. Every option missing from all files gets its
+# Kconfig default via olddefconfig.
 [[ -f "${SRC_DIR}/common.config" && -f "${SRC_DIR}/bootc.config" && -f "${SRC_DIR}/machine.config" ]] ||
   {
     echo "missing ${SRC_DIR}/common.config, bootc.config or machine.config" >&2
@@ -57,7 +59,8 @@ SRCTREE="$(dirname "$(dirname "$(dirname "$(find /root/rpmbuild/BUILD -type f \
   }
 cp "${SRC_DIR}/common.config" "${SRCTREE}/.config"
 fragments=("${SRC_DIR}/bootc.config")
-[[ -f "${SRC_DIR}/intel.config" ]] && fragments+=("${SRC_DIR}/intel.config")
+[[ -f "${SRC_DIR}/intel-common.config" ]] && fragments+=("${SRC_DIR}/intel-common.config")
+[[ -f "${SRC_DIR}/intel-gen.config" ]] && fragments+=("${SRC_DIR}/intel-gen.config")
 [[ -f "${SRC_DIR}/extra.config" ]] && fragments+=("${SRC_DIR}/extra.config")
 fragments+=("${SRC_DIR}/machine.config")
 "${SRCTREE}/scripts/kconfig/merge_config.sh" -m -O "${SRCTREE}" \
