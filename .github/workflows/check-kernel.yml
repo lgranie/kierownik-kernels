@@ -66,7 +66,7 @@ jobs:
     if: needs.check.outputs.should_build == 'true'
     runs-on: ubuntu-latest
     permissions:
-      contents: write
+      actions: write
     steps:
       - name: Dispatch build-kernels workflow
         env:
