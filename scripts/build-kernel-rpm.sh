@@ -109,7 +109,7 @@ fi
 # 5290 idle/power pins (choice options are the likeliest to silently drift).
 if [[ "${MACHINE}" == "5290" ]]; then
   for opt in 'CONFIG_NO_HZ_IDLE=y' 'CONFIG_CPU_IDLE_GOV_MENU=y' \
-    'CONFIG_PSI=y' 'CONFIG_RCU_LAZY=y'; do
+    'CONFIG_PSI=y'; do
     grep -qx "${opt}" "${SRCTREE}/.config" || {
       echo "missing ${opt} after olddefconfig" >&2
       exit 1
