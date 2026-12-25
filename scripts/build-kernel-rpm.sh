@@ -93,6 +93,15 @@ esac
   echo "missing CONFIG_X86_AMD_PSTATE_DEFAULT_MODE=3 after olddefconfig" >&2
   exit 1
 }
+# 8745 is the only VM host: passthrough must survive olddefconfig too.
+if [[ "${MACHINE}" == "8745" ]]; then
+  for opt in 'CONFIG_AMD_IOMMU=y' 'CONFIG_VFIO_PCI=m' 'CONFIG_IOMMUFD=m' 'CONFIG_KVM_AMD=m'; do
+    grep -qx "${opt}" "${SRCTREE}/.config" || {
+      echo "missing ${opt} after olddefconfig" >&2
+      exit 1
+    }
+  done
+fi
 
 # Compile the kernel and modules. Per-machine -march via KCFLAGS: upstream
 # has no Kconfig symbol for ISA levels (only X86_NATIVE_CPU, which would tune
