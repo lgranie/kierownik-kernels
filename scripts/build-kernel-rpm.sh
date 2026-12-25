@@ -87,6 +87,10 @@ case "${MACHINE}" in
       echo "missing CONFIG_IOSCHED_BFQ=m after olddefconfig" >&2
       exit 1
     }
+    grep -qx 'CONFIG_SND_HDA_POWER_SAVE_DEFAULT=10' "${SRCTREE}/.config" || {
+      echo "missing CONFIG_SND_HDA_POWER_SAVE_DEFAULT=10 after olddefconfig" >&2
+      exit 1
+    }
     ;;
 esac
 [[ "${MACHINE}" != "8745" ]] || grep -qx 'CONFIG_X86_AMD_PSTATE_DEFAULT_MODE=3' "${SRCTREE}/.config" || {
