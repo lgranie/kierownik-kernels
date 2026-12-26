@@ -73,6 +73,7 @@ for opt in 'CONFIG_LOCALVERSION="-kierownik"' 'CONFIG_PREEMPT_DYNAMIC=y' \
   'CONFIG_PREEMPT_LAZY=y' 'CONFIG_LRU_GEN=y' 'CONFIG_LRU_GEN_ENABLED=y' \
   'CONFIG_TRANSPARENT_HUGEPAGE=y' 'CONFIG_TRANSPARENT_HUGEPAGE_MADVISE=y' \
   'CONFIG_TCP_CONG_BBR=m' 'CONFIG_NET_SCH_FQ=m' \
+  'CONFIG_NLS_CODEPAGE_437=y' 'CONFIG_NLS_ISO8859_1=y' 'CONFIG_NLS_ASCII=y' \
   'CONFIG_INIT_ON_ALLOC_DEFAULT_ON=y' 'CONFIG_EXT4_FS_SECURITY=y'; do
   grep -qx "${opt}" "${SRCTREE}/.config" || {
     echo "missing ${opt} after olddefconfig (SRPM too old/new for these configs)" >&2
